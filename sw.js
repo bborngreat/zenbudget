@@ -1,17 +1,22 @@
-const CACHE_NAME = 'zenbudget-v3.1';
-const FONT_CACHE = 'zenbudget-fonts-v3';
+const CACHE_NAME = 'zenbudget-v4';
+const FONT_CACHE = 'zenbudget-fonts-v1';
 
-// Core assets (your existing ones + fonts)
-const assets = [
+// Local app shell — the files that actually make the app run.
+const APP_SHELL = [
   './index.html',
-  './manifest.json',
+  './style.css',
+  './app.js',
+  './manifest.json'
+];
+
+// Static assets that never change between deploys.
+const STATIC_ASSETS = [
   './logo-192x192.png',
   './logo-512x512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css'
 ];
 
-// Font files to cache separately
-const fontAssets = [
+const FONT_ASSETS = [
   './fonts/Inter-Regular.woff2',
   './fonts/Inter-Medium.woff2',
   './fonts/Poppins-Regular.woff2',
@@ -19,87 +24,89 @@ const fontAssets = [
   './fonts/Poppins-Bold.woff2'
 ];
 
-// Install event - cache everything
+// Files that should always try the network first so edits show up without a cache bump.
+const NETWORK_FIRST = ['./index.html', './style.css', './app.js'];
+
+const isNetworkFirst = (url) => {
+  const path = new URL(url, self.location).pathname;
+  return NETWORK_FIRST.some((p) => path.endsWith(p.replace('./', '/')));
+};
+
+// ---------- install ----------
 self.addEventListener('install', (event) => {
-  console.log('Service Worker: Installing...');
-  
   event.waitUntil(
     Promise.all([
-      // Cache core assets
-      caches.open(CACHE_NAME).then((cache) => {
-        console.log('Caching core assets');
-        return cache.addAll(assets);
-      }),
-      // Cache fonts separately
-      caches.open(FONT_CACHE).then((cache) => {
-        console.log('Caching fonts');
-        return cache.addAll(fontAssets);
-      })
+      caches.open(CACHE_NAME).then((cache) => cache.addAll([...APP_SHELL, ...STATIC_ASSETS])),
+      caches.open(FONT_CACHE).then((cache) => cache.addAll(FONT_ASSETS))
     ])
   );
-  
-  // Activate immediately
   self.skipWaiting();
 });
 
-// Activate event - clean up old caches
+// ---------- activate ----------
 self.addEventListener('activate', (event) => {
-  console.log('Service Worker: Activating...');
-  
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
+    caches.keys().then((cacheNames) =>
+      Promise.all(
         cacheNames.map((cache) => {
-          // Keep only our current caches
           if (cache !== CACHE_NAME && cache !== FONT_CACHE) {
-            console.log('Deleting old cache:', cache);
             return caches.delete(cache);
           }
         })
-      );
-    }).then(() => {
-      // Take control of all pages immediately
-      return self.clients.claim();
-    })
+      )
+    ).then(() => self.clients.claim())
   );
 });
 
-// Fetch event - serve from cache, fallback to network
+// ---------- fetch ----------
 self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request)
-      .then((response) => {
-        // Return cached response if found
-        if (response) {
+  const request = event.request;
+
+  // Only handle GET requests; let the browser deal with the rest.
+  if (request.method !== 'GET') return;
+
+  // Never intercept non-http(s) schemes (extensions, chrome:, data:, etc.)
+  if (!request.url.startsWith('http')) return;
+
+  // App shell + local code: network first, fall back to cache, then offline page.
+  if (isNetworkFirst(request.url)) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
           return response;
-        }
-        
-        // Otherwise fetch from network
-        return fetch(event.request).then((networkResponse) => {
-          // Check if we got a valid response
-          if (!networkResponse || networkResponse.status !== 200) {
-            return networkResponse;
+        })
+        .catch(() =>
+          caches.match(request).then((cached) => {
+            if (cached) return cached;
+            if (request.headers.get('accept')?.includes('text/html')) {
+              return caches.match('./index.html');
+            }
+          })
+        )
+    );
+    return;
+  }
+
+  // Everything else (fonts, images, CDN CSS): cache first, quietly refresh in background.
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const networkUpdate = fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const isFont = request.url.includes('/fonts/');
+            const cacheName = isFont ? FONT_CACHE : CACHE_NAME;
+            const copy = response.clone();
+            caches.open(cacheName).then((cache) => cache.put(request, copy));
           }
-          
-          // Determine which cache to use
-          const isFont = event.request.url.includes('/fonts/');
-          const cacheName = isFont ? FONT_CACHE : CACHE_NAME;
-          
-          // Clone the response (can only use it once)
-          const responseToCache = networkResponse.clone();
-          
-          // Cache the new response
-          caches.open(cacheName).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
-          
-          return networkResponse;
-        }).catch(() => {
-          // If both cache and network fail, return offline fallback for HTML
-          if (event.request.headers.get('accept').includes('text/html')) {
-            return caches.match('./index.html');
-          }
-        });
-      })
+          return response;
+        })
+        .catch(() => cached);
+
+      return cached || networkUpdate;
+    })
   );
 });
