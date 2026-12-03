@@ -1,11 +1,17 @@
 {
+  "id": "./",
   "name": "ZenBudget Tracker",
   "short_name": "ZenBudget",
   "description": "Mindful Spending, Peaceful Living",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0f172a",
-  "theme_color": "#6366f1",
+  "theme_color": "#1e293b",
+  "categories": ["finance", "productivity"],
   "icons": [
     {
       "src": "./logo-192x192.png",
