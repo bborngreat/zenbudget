@@ -26,6 +26,7 @@
     --radius-lg: 16px;
     
     --transition: all 0.3s ease;
+    --spring: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @font-face {
@@ -644,15 +645,16 @@ input:focus, select:focus {
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(15, 23, 42, 0.9);
-    backdrop-filter: blur(5px);
+    background: rgba(8, 13, 28, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 1000;
     opacity: 0;
     visibility: hidden;
-    transition: var(--transition);
+    transition: opacity 0.3s ease, visibility 0.3s ease;
 }
 
 .modal-overlay.active {
@@ -661,20 +663,21 @@ input:focus, select:focus {
 }
 
 .modal {
-    background: var(--glass-bg);
+    background: rgba(30, 41, 59, 0.96);
     backdrop-filter: blur(20px);
-    border-radius: var(--radius-lg);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 20px;
     border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
     width: 90%;
     max-width: 500px;
     padding: 30px;
-    transform: translateY(30px);
-    transition: transform 0.4s ease;
+    transform: translateY(24px) scale(0.94);
+    transition: transform 0.45s var(--spring);
 }
 
 .modal-overlay.active .modal {
-    transform: translateY(0);
+    transform: none;
 }
 
 .modal-header {
@@ -750,25 +753,77 @@ input:focus, select:focus {
     box-shadow: 0 10px 20px rgba(239, 68, 68, 0.3);
 }
 
-#delete-modal .modal,
-#confirmation-modal .modal {
-    max-width: 380px;
-    padding: 22px;
+/* ===================================================== */
+/* Confirm dialogs (Northstar-style delete / clear / import) */
+/* ===================================================== */
+.modal.confirm-card {
+    max-width: 340px;
+    padding: 30px 24px 22px;
+    text-align: center;
+    background: #1e293b;
 }
-#delete-modal .modal-header,
-#confirmation-modal .modal-header { margin-bottom: 14px; }
-#delete-modal .modal-header h3,
-#confirmation-modal .modal-header h3 { font-size: 1.15rem; font-weight: 600; }
-#delete-modal .close-modal,
-#confirmation-modal .close-modal { font-size: 1.6rem; }
-#delete-modal .modal-body p,
-#confirmation-modal .modal-body p { font-size: 0.95rem; margin-bottom: 18px; line-height: 1.5; }
-#delete-modal .modal-actions,
-#confirmation-modal .modal-actions { gap: 10px; }
-#delete-modal .btn-cancel, #delete-modal .btn-confirm,
-#confirmation-modal .btn-cancel, #confirmation-modal .btn-confirm {
-    padding: 10px 18px; font-size: 0.9rem; border-radius: var(--radius-sm);
+
+.confirm-title {
+    font-family: 'Poppins', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+    margin: 0 0 8px;
 }
+
+.confirm-message {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    line-height: 1.55;
+    margin: 0 0 24px;
+}
+
+.confirm-card .modal-actions { gap: 12px; }
+
+.confirm-card .btn-cancel,
+.confirm-card .btn-confirm {
+    flex: 1;
+    padding: 13px 16px;
+    border-radius: var(--radius-md);
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+}
+
+.confirm-card .btn-cancel {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+}
+.confirm-card .btn-cancel:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary);
+}
+.confirm-card .btn-cancel:active {
+    transform: scale(0.97);
+    box-shadow: none;
+}
+
+.confirm-card .btn-confirm {
+    background: linear-gradient(135deg, var(--danger-color), #dc2626);
+    box-shadow: 0 6px 16px rgba(239, 68, 68, 0.28);
+}
+.confirm-card .btn-confirm:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(239, 68, 68, 0.38);
+}
+.confirm-card .btn-confirm:active {
+    transform: scale(0.97);
+    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+}
+
+.confirm-card .btn-confirm-primary {
+    background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+    box-shadow: 0 6px 16px rgba(99, 102, 241, 0.3);
+}
+.confirm-card .btn-confirm-primary:hover { box-shadow: 0 8px 20px rgba(99, 102, 241, 0.42); }
+.confirm-card .btn-confirm-primary:active { box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3); }
 
 /* Budget / expense modals need to sit above the budget window */
 #budget-modal, #expense-modal, #delete-modal { z-index: 2200; }
@@ -1039,15 +1094,15 @@ input:focus, select:focus {
     background: rgba(30, 41, 59, 0.96);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border-radius: var(--radius-lg);
+    border-radius: 20px;
     border: 1px solid var(--glass-border);
-    box-shadow: var(--glass-shadow);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
     padding: 24px;
-    transform: translateY(24px) scale(0.97);
-    transition: transform 0.3s ease;
+    transform: translateY(24px) scale(0.94);
+    transition: transform 0.45s var(--spring);
 }
 
-.tx-overlay.active .tx-window { transform: translateY(0) scale(1); }
+.tx-overlay.active .tx-window { transform: none; }
 .tx-window .modal-header { margin-bottom: 18px; }
 .tx-window .modal-header h3 { font-size: 1.35rem; white-space: nowrap; }
 .tx-window .form-group { margin-bottom: 18px; }
@@ -1927,4 +1982,116 @@ select option {
 @media (max-width: 480px) {
     .wallets-card { padding: 20px 16px; }
     .wallets-actions { gap: 6px; }
+}
+
+/* ===================================================== */
+/* Premium tap feedback (ripple + springy press)          */
+/* hamburger, data menu, add (+) buttons, timeframe toggles */
+/* ===================================================== */
+.icon-btn,
+.fab,
+.bottom-nav-bar .fab,
+.budget-bottom-bar .fab,
+.nav-filter-btn,
+.filter-tab {
+    position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.35s var(--spring), box-shadow 0.3s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+@media (hover: hover) {
+    .icon-btn:hover,
+    .bottom-nav-bar .fab:hover,
+    .budget-bottom-bar .fab:hover {
+        transform: translateY(-2px) scale(1.05);
+    }
+}
+
+.icon-btn:active,
+.bottom-nav-bar .fab:active,
+.budget-bottom-bar .fab:active,
+.nav-filter-btn:active,
+.filter-tab:active {
+    transform: scale(0.94);
+}
+
+.tap-ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.5);
+    transform: scale(0);
+    animation: tap-ripple 0.6s linear;
+    pointer-events: none;
+}
+
+.icon-btn .tap-ripple { background: rgba(255, 255, 255, 0.3); }
+.nav-filter-btn .tap-ripple,
+.filter-tab .tap-ripple { background: rgba(129, 140, 248, 0.4); }
+
+@keyframes tap-ripple {
+    to { transform: scale(4); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tap-ripple { display: none; }
+}
+
+/* ===================================================== */
+/* Toast notifications (feedback)                         */
+/* ===================================================== */
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    max-width: min(380px, calc(100% - 32px));
+    padding: 12px 18px 12px 12px;
+    background: #1e293b;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    line-height: 1.4;
+    opacity: 0;
+    pointer-events: none;
+    cursor: pointer;
+    transform: translate(-50%, 28px) scale(0.96);
+    transition: transform 0.4s var(--spring), opacity 0.3s ease;
+    --toast-tint: var(--primary-color);
+    --toast-tint-bg: rgba(99, 102, 241, 0.16);
+}
+
+.toast.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, 0) scale(1);
+}
+
+.toast-success { --toast-tint: var(--secondary-color); --toast-tint-bg: rgba(16, 185, 129, 0.16); }
+.toast-warning { --toast-tint: var(--warning-color); --toast-tint-bg: rgba(245, 158, 11, 0.16); }
+.toast-error   { --toast-tint: var(--danger-color);  --toast-tint-bg: rgba(239, 68, 68, 0.16); }
+.toast-info    { --toast-tint: #818cf8;              --toast-tint-bg: rgba(129, 140, 248, 0.16); }
+
+.toast-icon {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 0.8rem;
+    color: var(--toast-tint);
+    background: var(--toast-tint-bg);
+}
+
+.toast-message {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
