@@ -34,7 +34,6 @@ const saveDataButton = document.getElementById('save-data-btn');
 const loadDataButton = document.getElementById('load-data-btn');
 const fileInput = document.getElementById('file-input');
 const confirmationModal = document.getElementById('confirmation-modal');
-const closeModalButton = document.getElementById('close-modal');
 const cancelClearButton = document.getElementById('cancel-clear');
 const confirmClearButton = document.getElementById('confirm-clear');
 const summaryChartContainer = document.getElementById('summary-chart');
@@ -62,7 +61,11 @@ const currencyList = document.getElementById('currency-list');
 
 const deleteModal = document.getElementById('delete-modal');
 const deleteModalMessage = document.getElementById('delete-modal-message');
-const deleteModalClose = document.getElementById('delete-modal-close');
+const deleteModalTitle = document.getElementById('delete-modal-title');
+const versionModal = document.getElementById('version-modal');
+const versionModalMessage = document.getElementById('version-modal-message');
+const versionModalCancel = document.getElementById('version-modal-cancel');
+const versionModalConfirm = document.getElementById('version-modal-confirm');
 const deleteModalCancel = document.getElementById('delete-modal-cancel');
 const deleteModalConfirm = document.getElementById('delete-modal-confirm');
 
@@ -150,6 +153,7 @@ const emptyListText = document.getElementById('empty-list-text');
 const emptySummaryText = document.getElementById('empty-summary-text');
 
 let pendingDeleteAction = null;
+let pendingImportData = null;
 let pendingDeleteSwipeItem = null;
 
 let autoSaveTimer = null;
@@ -413,6 +417,7 @@ function markStateChanged() {
 
 // =============== EVENT LISTENERS ===============
 function setupEventListeners() {
+    setupTapFeedback();
     transactionForm.addEventListener('submit', saveTransaction);
     fabToggle.addEventListener('click', () => openTransactionWindow());
     txCloseButton.addEventListener('click', closeTransactionWindow);
@@ -475,6 +480,8 @@ function setupEventListeners() {
         closeLeftMenu();
         closeTransactionWindow();
         closeDeleteModal();
+        closeModal();
+        cancelVersionImport();
         closeBudgetModal();
         closeExpenseModal();
         closeAccountModal();
@@ -506,18 +513,22 @@ function setupEventListeners() {
     });
     fileInput.addEventListener('change', importData);
     
-    closeModalButton.addEventListener('click', closeModal);
     cancelClearButton.addEventListener('click', closeModal);
     confirmClearButton.addEventListener('click', clearAllTransactions);
     confirmationModal.addEventListener('click', (e) => {
         if (e.target === confirmationModal) closeModal();
     });
     
-    deleteModalClose.addEventListener('click', closeDeleteModal);
     deleteModalCancel.addEventListener('click', closeDeleteModal);
     deleteModalConfirm.addEventListener('click', confirmDeleteTransaction);
     deleteModal.addEventListener('click', (e) => {
         if (e.target === deleteModal) closeDeleteModal();
+    });
+
+    versionModalCancel.addEventListener('click', cancelVersionImport);
+    versionModalConfirm.addEventListener('click', confirmVersionImport);
+    versionModal.addEventListener('click', (e) => {
+        if (e.target === versionModal) cancelVersionImport();
     });
     
     currencyModalClose.addEventListener('click', () => {
@@ -770,9 +781,10 @@ function filterTransactions() {
 }
 
 // =============== DELETE CONFIRMATION MODAL ===============
-function askDeleteConfirmation(message, action, swipeItem = null) {
+function askDeleteConfirmation(message, action, swipeItem = null, title = 'Delete Transaction') {
     pendingDeleteAction = action;
     pendingDeleteSwipeItem = swipeItem;
+    deleteModalTitle.textContent = title;
     deleteModalMessage.textContent = message;
     deleteModal.classList.add('active');
 }
@@ -1015,7 +1027,8 @@ function renderBudgetWindow() {
             askDeleteConfirmation(
                 `Are you sure you want to delete "${expense.name}"? This action cannot be undone.`,
                 () => deleteExpense(expense.id),
-                item
+                item,
+                'Delete Expense'
             );
         });
 
@@ -1858,7 +1871,9 @@ function requestDeleteAccount() {
             markStateChanged();
             hydrateUI();
             showNotification('Account deleted successfully!', 'success');
-        }
+        },
+        null,
+        'Delete Account'
     );
 }
 
@@ -2172,6 +2187,7 @@ function importData(event) {
     
     const reader = new FileReader();
     reader.onload = function(e) {
+        fileInput.value = '';
         try {
             const importedData = JSON.parse(e.target.result);
             if (!validateAppState(importedData)) {
@@ -2180,11 +2196,25 @@ function importData(event) {
             }
             
             if (importedData.meta && Number(importedData.meta.version) > Number(APP_VERSION)) {
-                if (!confirm(`This data file was created with version ${importedData.meta.version}. \nCurrent version is ${APP_VERSION}. Some features may not work correctly. \nDo you want to continue loading?`)) {
-                    return;
-                }
+                pendingImportData = importedData;
+                versionModalMessage.textContent = `This file was created with a newer version (${importedData.meta.version}) than this app (${APP_VERSION}). Some features may not work correctly. Load it anyway?`;
+                versionModal.classList.add('active');
+                return;
             }
-            
+
+            applyImportedData(importedData);
+        } catch (error) {
+            showNotification('Error importing data. Please check the file format.', 'error');
+        }
+    };
+    reader.onerror = function() {
+        showNotification('Error reading file. Please try again.', 'error');
+    };
+    reader.readAsText(file);
+}
+
+function applyImportedData(importedData) {
+    try {
             Object.assign(appState, importedData);
             if (!appState.meta || typeof appState.meta !== 'object') appState.meta = {};
             appState.meta.version = APP_VERSION;
@@ -2209,11 +2239,23 @@ function importData(event) {
         } catch (error) {
             showNotification('Error importing data. Please check the file format.', 'error');
         }
-    };
-    reader.onerror = function() {
-        showNotification('Error reading file. Please try again.', 'error');
-    };
-    reader.readAsText(file);
+}
+
+function closeVersionModal() {
+    versionModal.classList.remove('active');
+    pendingImportData = null;
+}
+
+function cancelVersionImport() {
+    if (!versionModal.classList.contains('active')) return;
+    closeVersionModal();
+    showNotification('Import cancelled', 'info');
+}
+
+function confirmVersionImport() {
+    const data = pendingImportData;
+    closeVersionModal();
+    if (data) applyImportedData(data);
 }
 
 // =============== UTILITY FUNCTIONS ===============
@@ -2266,45 +2308,86 @@ function getCategoryIcon(category) {
     return icons[category] || 'tag';
 }
 
+// =============== TOAST NOTIFICATIONS ===============
+const TOAST_ICONS = { success: 'fa-check', warning: 'fa-triangle-exclamation', error: 'fa-xmark', info: 'fa-info' };
+let toastEl = null;
+let toastTimer = null;
+
 function showNotification(message, type = 'info') {
-    const notification = document.createElement('div');
-    notification.className = `notification notification-${type}`;
-    notification.textContent = message;
-    
-    let backgroundColor;
-    switch(type) {
-        case 'success': backgroundColor = '#10b981'; break;
-        case 'warning': backgroundColor = '#f59e0b'; break;
-        case 'error': backgroundColor = '#ef4444'; break;
-        default: backgroundColor = 'var(--glass-bg)';
+    if (!TOAST_ICONS[type]) type = 'info';
+
+    const isNew = !toastEl;
+    if (isNew) {
+        toastEl = document.createElement('div');
+        toastEl.className = 'toast';
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('aria-live', 'polite');
+        toastEl.innerHTML = '<span class="toast-icon"><i class="fas"></i></span><span class="toast-message"></span>';
+        toastEl.addEventListener('click', hideNotification);
+        document.body.appendChild(toastEl);
+        void toastEl.offsetWidth;
     }
-    
-    notification.style.cssText = `
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        background: ${backgroundColor};
-        backdrop-filter: blur(10px);
-        border: 1px solid var(--glass-border);
-        padding: 15px 25px;
-        border-radius: var(--radius-md);
-        box-shadow: var(--glass-shadow);
-        z-index: 3000;
-        transform: translateX(150%);
-        transition: transform 0.3s ease;
-        color: white;
-        max-width: 300px;
-        word-wrap: break-word;
-    `;
-    
-    document.body.appendChild(notification);
-    setTimeout(() => { notification.style.transform = 'translateX(0)'; }, 10);
-    setTimeout(() => {
-        notification.style.transform = 'translateX(150%)';
-        setTimeout(() => {
-            if (notification.parentNode) document.body.removeChild(notification);
-        }, 300);
-    }, 3000);
+
+    const wasVisible = toastEl.classList.contains('show');
+    Object.keys(TOAST_ICONS).forEach(t => toastEl.classList.remove(`toast-${t}`));
+    toastEl.classList.add(`toast-${type}`);
+    toastEl.querySelector('.toast-icon i').className = `fas ${TOAST_ICONS[type]}`;
+    toastEl.querySelector('.toast-message').textContent = message;
+    toastEl.classList.add('show');
+
+    if (wasVisible && toastEl.animate) {
+        toastEl.animate([
+            { transform: 'translate(-50%, 0) scale(1)' },
+            { transform: 'translate(-50%, -4px) scale(1.03)' },
+            { transform: 'translate(-50%, 0) scale(1)' }
+        ], { duration: 260, easing: 'ease-out' });
+    }
+
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideNotification, (type === 'warning' || type === 'error') ? 4200 : 3200);
+}
+
+function hideNotification() {
+    clearTimeout(toastTimer);
+    if (toastEl) toastEl.classList.remove('show');
+}
+
+// =============== TAP FEEDBACK (RIPPLE) ===============
+const TAP_FEEDBACK_SELECTOR = '.icon-btn, .fab, .nav-filter-btn, .filter-tab';
+
+function spawnTapRipple(btn, clientX, clientY) {
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    const x = clientX == null ? rect.width / 2 : clientX - rect.left;
+    const y = clientY == null ? rect.height / 2 : clientY - rect.top;
+
+    const circle = document.createElement('span');
+    circle.className = 'tap-ripple';
+    circle.setAttribute('aria-hidden', 'true');
+    circle.style.width = circle.style.height = `${size}px`;
+    circle.style.left = `${x - size / 2}px`;
+    circle.style.top = `${y - size / 2}px`;
+
+    btn.querySelectorAll('.tap-ripple').forEach(r => r.remove());
+    btn.appendChild(circle);
+    circle.addEventListener('animationend', () => circle.remove());
+}
+
+function setupTapFeedback() {
+    // Touch / mouse / pen: ripple starts exactly where the finger lands
+    document.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const btn = e.target.closest ? e.target.closest(TAP_FEEDBACK_SELECTOR) : null;
+        if (!btn || btn.disabled) return;
+        spawnTapRipple(btn, e.clientX, e.clientY);
+    });
+    // Keyboard activation (Enter / Space): centred ripple
+    document.addEventListener('click', (e) => {
+        if (e.detail !== 0) return;
+        const btn = e.target.closest ? e.target.closest(TAP_FEEDBACK_SELECTOR) : null;
+        if (!btn || btn.disabled) return;
+        spawnTapRipple(btn, null, null);
+    });
 }
 
 document.addEventListener('DOMContentLoaded', init);
